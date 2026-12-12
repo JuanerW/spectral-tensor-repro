@@ -27,12 +27,12 @@ communication between nodes, then average the band predictions at test time.
 
 ## Weights
 
-Trained weights (fp16) are on the [Releases page](https://github.com/JuanerW/spectral-tensor-repro/releases).
-File name = `<dataset>_<arch>_<method>_e<epochs>_s<seed>_b<band>.pt` (band 0 for `full`).
+Trained weights (fp16, seed 0) are on Hugging Face: [https://huggingface.co/Hanyuuuu/spectral-tensor-repro](https://huggingface.co/Hanyuuuu/spectral-tensor-repro)
+(`small/` = MLP/CNN, `alexnet/` = AlexNet on ImageNet-100).
 
 ```python
 import torch
-sd = torch.load("cifar10_cnn_spectral_e30_s0_b0.pt")
+sd = torch.load("alexnet/spectral4_b0.pt")
 model.load_state_dict({k: v.float() for k, v in sd.items()})
 ```
 
