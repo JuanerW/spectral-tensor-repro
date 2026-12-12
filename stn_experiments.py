@@ -151,6 +151,9 @@ def train_node(method, b, idx_pool):
                 loss = F.cross_entropy(m(view(prep(Xtr[idx], True), method, b)), Ytr[idx])
             opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); sch.step()
     torch.cuda.synchronize(); t = time.time() - t0
+    wdir = "weights"; os.makedirs(wdir, exist_ok=True)   # final weights (fp16) for release
+    tag = f"{args.dataset}_{args.arch}_{method}_e{args.epochs}_s{args.seed}_b{b}{args.tag}"
+    torch.save({k: v.half() if v.is_floating_point() else v for k, v in m.state_dict().items()}, f"{wdir}/{tag}.pt")
     pva, pte = predict(m, Xva, method, b), predict(m, Xte, method, b)
     vloss = F.nll_loss(pva.clamp_min(1e-9).log(), Yva).item()
     acc = (pte.argmax(1) == Yte).float().mean().item()

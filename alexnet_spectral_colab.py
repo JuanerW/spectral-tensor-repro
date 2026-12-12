@@ -473,6 +473,8 @@ def train_node(method, b):
              test_acc=(pte.argmax(1) == D.labels('test')).float().mean().item(),
              params=npar, macs=mc, time=t_train, pte=pte.half().cpu())
     torch.save(r, done)
+    os.makedirs(f'{OUT}/weights', exist_ok=True)   # final weights (fp16), kept for release
+    torch.save({k: v.half() if v.is_floating_point() else v for k, v in m.state_dict().items()}, f'{OUT}/weights/{name}.pt')
     if os.path.exists(ck): os.remove(ck)
     print(f"  {method:10s} node {b:2d}: val_loss={r['val_loss']:.4f} test_acc={r['test_acc']*100:.2f}% "
           f"params={npar/1e6:.2f}M MACs/img={mc/1e6:.0f}M time={t_train:.0f}s", flush=True)
