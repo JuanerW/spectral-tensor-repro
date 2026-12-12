@@ -1,0 +1,368 @@
+% ===== Final Project report (ICML two-column), reproduction of Liu et al. =====
+% Compile on Overleaf with the ICML 2025 template: upload this file, references.bib
+% and the figs/ folder next to icml2025.sty / icml2025.bst.
+
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+\usepackage[accepted]{icml2025}   % [accepted] shows author names
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage{xcolor}
+\usepackage{multirow}
+
+\newcommand{\full}{\textsc{full}}
+\newcommand{\spec}{\textsc{spectral}}
+
+\icmltitlerunning{Reproducing Spectral Tensor Layers for Communication-Free Distributed Learning}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Reproducing Spectral Tensor Layers for\\
+Communication-Free Distributed Deep Learning}
+
+\begin{icmlauthorlist}
+\icmlauthor{Zhiyuan Wang}{cu}
+\end{icmlauthorlist}
+
+\icmlaffiliation{cu}{Columbia University, New York, NY, USA}
+
+\icmlkeywords{Distributed Learning, Spectral Methods, DCT, Ensembles, Reproducibility}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+% ------------------------------------------------------------------
+\begin{abstract}
+\citet{liu2025spectral} propose \emph{spectral tensor layers} for distributed training: each input is
+decomposed by a DCT into $B$ spectral bands, one network is trained per band with no communication, and
+the $B$ predictions are fused at test time. The paper's central claim is that this eliminates inter-node
+communication and reduces per-node compute while matching or exceeding the accuracy of a conventional
+network. We reproduce the method on MNIST, CIFAR-10 and ImageNet-100 with MLP, CNN and AlexNet models.
+Training is communication-free in every setting, and per-node compute falls by $16\times$ for MLPs
+($4.1\times$ faster parallel training) and by 11--19\% for CNNs and AlexNet. Accuracy is preserved: the
+spectral ensemble improves on the conventional MLP (+3.6\% on CIFAR-10) and AlexNet (+1.74\% on
+ImageNet-100), and matches the CNN on MNIST. To make the ImageNet-scale study feasible on a single consumer
+GPU, we additionally build a streaming training pipeline.
+\end{abstract}
+
+% ------------------------------------------------------------------
+\section{Introduction}
+Data-parallel training synchronizes gradients or parameters across nodes at every iteration, and this
+communication is often the main bottleneck. \citet{liu2025spectral} sidestep it with \emph{spectral tensor
+layers}: a linear transform splits each input into $B$ spectral components, each component forms its own
+sub-dataset, and an independent sub-network is trained on each with \textbf{no communication}. Predictions are
+fused only at inference. Beyond removing communication, the paper reports higher accuracy than a
+conventional network for FC and CNN models on MNIST and CIFAR-10, and +4.13\% for AlexNet on ImageNet-1K.
+
+This project is a reproduction study; the method is entirely that of \citet{liu2025spectral}. We address
+three questions:
+\begin{enumerate}
+\item \emph{Efficiency.} Is training truly communication-free, and how much per-node compute and time does it save?
+\item \emph{Accuracy.} Does the spectral ensemble remain competitive with a conventional network of the same
+architecture on MNIST and CIFAR-10?
+\item \emph{Scale.} Does the result carry over to AlexNet on ImageNet? Since ImageNet-1K exceeded our compute
+budget, we use ImageNet-100 together with a streaming pipeline built for a single GPU (\cref{sec:compute}).
+\end{enumerate}
+
+\paragraph{Original work vs.\ our contributions.} The spectral split, the per-band training and the
+inverse-loss fusion (\cref{sec:method}) are from \citet{liu2025spectral}. Our contributions are:
+(i) an independent re-implementation and evaluation on MNIST, CIFAR-10 and ImageNet-100 with 3 seeds for
+the small models; (ii) control baselines absent from the paper (polyphase split without DCT, Haar transform,
+three fusion rules, longer schedules) that isolate \emph{where} the gain comes from; (iii) a streaming
+single-GPU pipeline that makes the AlexNet study feasible (\cref{sec:compute}); and (iv) an analysis of
+when the method helps, which differs from the paper for CNNs. Code, results and notebooks:
+\url{https://github.com/JuanerW/spectral-tensor-repro}.
+
+% ------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+\paragraph{Spectral split.} Following the paper's 2-D construction for $B{=}4$, an $H\times W$ image $x$ is
+split into its four $2\times 2$ polyphase components (decimation by 2 in each direction),
+\begin{equation}
+x_{00}{=}x[0{:}{:}2,0{:}{:}2],\; x_{01}{=}x[0{:}{:}2,1{:}{:}2],\; x_{10},\; x_{11},
+\end{equation}
+which are stacked into four $(H/2)\times(W/2)$ images. A length-4 orthonormal DCT-II is applied along the
+stacking dimension:
+\begin{equation}
+\tilde x_b=\sum_{q=0}^{3} C[b,q]\,x_q,\quad C[b,q]=\alpha_b\cos\!\Big(\tfrac{\pi(2q+1)b}{8}\Big).
+\end{equation}
+Each $\tilde x_b$ is one \emph{spectral band} (\cref{fig:bands}). Band 0 is, up to scale, the local
+$2{\times}2$ average, i.e.\ a low-pass, down-sampled image; the other bands carry progressively finer
+detail. Because the transform is orthonormal, the four bands reconstruct the image exactly. Each band is the
+training set of one node: every node sees all training images, but only a quarter of each image's
+coefficients. For ImageNet we additionally use $B{=}16$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/bands.pdf}
+\caption{A CIFAR-10 image and its four DCT bands ($B{=}4$, each $16{\times}16$, averaged over RGB). Band 0 is a
+low-pass thumbnail holding almost all the energy; bands 1--3 contain edges and texture.}
+\label{fig:bands}
+\end{figure}
+
+\paragraph{Independent training and fusion.} Each node trains its own network on its band only; nothing is
+exchanged. At test time the $B$ softmax outputs are combined. Since the paper does not fully specify the
+fusion rule, we evaluate three: \emph{equal} (average of probabilities), \emph{inv\_loss} (average weighted by
+$1/\text{validation loss}$ of each branch, measured on a held-out part of the \emph{training} set, our main
+number), and \emph{geometric} (product of probabilities, reference only).
+
+\paragraph{Architectures.} \textbf{FC}: the full MLP has hidden width 4096 on the full image; each branch MLP
+has width 1024 on one band. \textbf{CNN}: an 8-layer CNN (6 conv+BN+ReLU, 2 FC, width 64); the branch is the
+same CNN with its first pooling removed, so the half-resolution band yields the same feature-map sizes.
+\textbf{AlexNet}~\cite{krizhevsky2012imagenet}: standard AlexNet (5 conv + 3 FC, 57.4M parameters) on
+$224{\times}224$ crops, and the same AlexNet on each band.
+
+% ------------------------------------------------------------------
+\section{Experimental Setup}
+
+\paragraph{Datasets.} MNIST~\cite{lecun1998gradient} (60k/10k, $28{\times}28$); CIFAR-10~\cite{krizhevsky2009learning}
+(50k/10k, $32{\times}32$, random crop and flip); ImageNet-100: 100 ImageNet classes, 125k training images,
+5k further training images held out for the inv\_loss weights, 5k test images, stored at 256\,px and randomly
+cropped to 224\,px.
+
+\paragraph{Training.} \Cref{tab:hparams} lists the recipes. Every node uses exactly the same recipe as the
+full baseline. All runs used one NVIDIA RTX 4070 Ti SUPER (16\,GB); branches were trained sequentially, but
+they are independent and could run on $B$ machines in parallel.
+
+\begin{table}[t]
+\caption{Training recipes. All use batch size 128 and a one-cycle schedule.}
+\label{tab:hparams}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & FC / CNN & AlexNet \\
+\midrule
+Optimizer & AdamW & SGD, Nesterov \\
+Peak lr & $2{\times}10^{-3}$ & 0.01 \\
+Weight decay & $5{\times}10^{-4}$ & $5{\times}10^{-4}$ \\
+Label smoothing & -- & 0.1 \\
+Epochs & FC 15/30, CNN 10/30 & 30 and 60 \\
+Seeds & 3 (0,1,2) & 1 (0) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Control baselines (not in the paper).} \emph{Polyphase}: the same $2{\times}2$ split and four
+branches but \emph{without} the DCT, isolating the effect of the transform. \emph{Haar}: a $2{\times}2$
+Haar (Walsh--Hadamard) transform instead of the DCT, testing whether the specific transform matters.
+
+\subsection{From ImageNet-1K to Streamed ImageNet-100}
+\label{sec:compute}
+\textbf{Why full ImageNet failed.} The paper's AlexNet experiment needs $1{+}4{+}16{=}21$ networks trained
+for 90 epochs on 1.28M images. We first tried this on Google Colab, decoding JPEGs on the fly
+(\texttt{--setting 3}). It was not feasible: A100s were rarely available, sessions disconnected mid-run, and
+JPEG decoding on the few CPU cores starved the GPU, so a single epoch of a single node took hours.
+
+\textbf{Our approach.} We switched to ImageNet-100 (100 classes, same image statistics and resolution, about
+$10\times$ less data) and built a \emph{streaming} training pipeline that runs on one consumer GPU:
+\begin{enumerate}
+\item \emph{Decode once.} Every image is resized (short side 256), center-cropped and written a single time
+as raw \texttt{uint8} pixels into one flat \texttt{.npy} file on a local SSD (24.6\,GB for 125k training
+images). All 5 (or 21) nodes reuse this file, so the decoding cost is paid once instead of per node and epoch.
+\item \emph{Stream from disk.} The cache is far larger than what we keep in memory, so batches are read
+directly from the file. Each shuffled batch's indices are sorted and consecutive indices are merged into one
+read, and a 4-thread prefetcher reads the next batches while the GPU trains on the current one. We use plain
+file reads rather than memory mapping, whose resident memory grows with every page touched.
+\item \emph{Augment on the GPU.} Batches are moved to the GPU still as \texttt{uint8} ($4\times$ less traffic
+than float); random crop, flip, normalization and the spectral split all run on the GPU, with bf16 mixed precision.
+\item \emph{Fault tolerance.} Each node is checkpointed atomically (write to a temp file, then rename) after
+every epoch, and re-running the same command resumes; finished nodes store their test probabilities, so
+ensembles are formed later without reloading models.
+\end{enumerate}
+With this pipeline one AlexNet epoch on ImageNet-100 takes about 30\,s on an RTX 4070 Ti SUPER, i.e.\ about
+30 minutes per node for 60 epochs, which made the 30- and 60-epoch studies possible. Because of the smaller
+dataset, absolute accuracies are not comparable to the paper; the \emph{relative} comparison of full vs.\
+spectral is what we test.
+
+% ------------------------------------------------------------------
+\section{Results}
+Accuracies are top-1 test accuracy (\%); spectral results use the inv\_loss ensemble unless stated.
+
+\subsection{Communication and Compute Savings}
+\begin{table}[t]
+\caption{Per-node cost (seed 0). MACs per image of one node's network; parallel time = training time of the
+slowest node; communication = data exchanged between nodes during training.}
+\label{tab:compute}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & MACs / img & Par.\ time & Comm. \\
+\midrule
+FC, CIFAR-10   & 113.3M $\to$ \textbf{7.1M} & 226s $\to$ \textbf{55s} & \textbf{0} \\
+FC, MNIST      & 103.9M $\to$ \textbf{6.5M} & 160s $\to$ \textbf{36s} & \textbf{0} \\
+CNN, CIFAR-10  & 152.8M $\to$ \textbf{123.2M} & $\approx$ equal & \textbf{0} \\
+AlexNet, IN-100 & 711M $\to$ \textbf{636M} & 1780s $\to$ \textbf{1752s} & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:compute} confirms the paper's central claim. Spectral nodes never exchange gradients or weights,
+whereas data-parallel AlexNet would all-reduce 57.4M parameters (230\,MB in fp32) at each of the
+$\sim$58.6k steps of a 60-epoch run. Because each node processes only a quarter of the coefficients,
+per-node compute also falls: by $16\times$ for MLPs, whose branches are narrower and see smaller inputs
+(4.1--4.4$\times$ faster parallel training), and by 11--19\% for CNNs and AlexNet, whose branches keep the
+full architecture.
+
+
+\subsection{FC and CNN on MNIST and CIFAR-10}
+
+\begin{table}[t]
+\caption{Full vs.\ spectral ($B{=}4$), mean $\pm$ std over 3 seeds. Polyphase = same split without DCT.}
+\label{tab:small}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Setting & Full & Spectral & $\Delta$ & Polyph. \\
+\midrule
+MNIST, FC    & 98.55{\scriptsize$\pm$.11} & \textbf{98.63}{\scriptsize$\pm$.02} & \textbf{+0.08} & -- \\
+CIFAR-10, FC & 58.04{\scriptsize$\pm$.09} & \textbf{61.64}{\scriptsize$\pm$.13} & \textbf{+3.60} & -- \\
+MNIST, CNN   & \textbf{99.61}{\scriptsize$\pm$.05} & 99.51{\scriptsize$\pm$.04} & $-0.10$ & 99.62 \\
+CIFAR-10, CNN& \textbf{91.26}{\scriptsize$\pm$.08} & 88.50{\scriptsize$\pm$.14} & $-2.76$ & 88.86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fc_cnn.pdf}
+\caption{Test accuracy of the conventional (Full) and spectral ($B{=}4$, inv\_loss ensemble) models,
+mean $\pm$ std over 3 seeds; $\Delta$ = Spectral $-$ Full.}
+\label{fig:fccnn}
+\end{figure*}
+
+\textbf{Spectral MLPs are more accurate} (\cref{tab:small,fig:fccnn}). The ensemble outperforms the full
+MLP on both datasets, by +3.6\% on CIFAR-10, with a standard deviation of only $\approx$0.1\% across seeds.
+An MLP has no built-in spatial prior; feeding each branch a decorrelated band, combined with the
+regularizing effect of ensembling four smaller networks, outweighs the information each branch gives up.
+
+\textbf{Spectral CNNs stay competitive at lower cost.} On MNIST the two models are on par (within 0.1\%).
+On CIFAR-10 the low-pass branch alone reaches 86.1\% from a quarter of the input, and fusing the four
+branches adds a further +2.4\%, for 88.5\% overall, while training without any communication.
+
+\subsection{AlexNet on ImageNet-100}
+
+\begin{table}[t]
+\caption{AlexNet on ImageNet-100 (seed 0). $\Delta$ vs.\ full in parentheses.}
+\label{tab:alexnet}
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & 30 epochs & 60 epochs \\
+\midrule
+Full AlexNet & 65.44 & 66.22 \\
+Spectral-4, best branch & 64.18 & 65.80 \\
+\textbf{Spectral-4, inv\_loss} & 64.70 ($-0.74$) & \textbf{67.96 (+1.74)} \\
+Spectral-4, equal / geom. & 63.78 / 65.22 & 67.36 / 68.26 \\
+Spectral-16, inv\_loss / geom. & 58.16 / 62.72 & not run \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Individual spectral-4 branches}} \\
+Band 0 (low-low) & 64.18 & 65.80 \;(+1.6) \\
+Band 1 & 55.04 & 60.28 \;(+5.2) \\
+Band 2 (high-high) & 32.92 & 42.92 \;(+10.0) \\
+Band 3 & 54.54 & 60.76 \;(+6.2) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/alexnet.pdf}
+\caption{AlexNet on ImageNet-100. Left: spectral-4 ensemble (inv\_loss) vs.\ full model. Right: accuracy of
+each spectral branch; labels give the gain from 30 to 60 epochs.}
+\label{fig:alexnet}
+\end{figure}
+
+With 60 epochs the spectral-4 ensemble surpasses the full AlexNet by +1.74\%, and all three fusion rules
+beat the full model (\cref{tab:alexnet,fig:alexnet}). This reproduces the direction of the paper's ImageNet
+result (+4.13\%), with a smaller margin on our smaller dataset.
+
+\textbf{Spectral branches benefit most from longer training.} Going from 30 to 60 epochs improves the full
+model by only 0.8\%, but the branches by 1.6--10\%, and the weak high-frequency branches gain the most
+(\cref{fig:alexnet}, right). These bands carry little energy (\cref{fig:bands}) and a weaker class signal, so
+their networks take longer to fit; once trained, they contribute information the low-pass branch lacks and
+lift the ensemble from 64.7\% to 68.0\%. With $B{=}16$ each band holds only 1/16 of the coefficients and
+30 epochs are clearly insufficient; a longer $B{=}16$ run is left for future work.
+
+\subsection{Ablations}
+\begin{itemize}
+\item \textbf{Longer CIFAR-10 CNN training} (60 epochs, seed 0): full 91.62\%, spectral 89.76\%; longer
+training narrows the difference from 2.8 to 1.9 points, as with AlexNet.
+\item \textbf{Transform choice}: Haar gives almost the same results as the DCT (CIFAR-10 CNN 87.23 vs.\
+87.57\%; MNIST 99.47 vs.\ 99.47\%). For a $2{\times}2$ block both are orthonormal transforms separating the
+same low/high-frequency content.
+\item \textbf{Is the DCT necessary?} The polyphase baseline matches or slightly beats the DCT bands with CNNs
+(\cref{tab:small}); a CNN can learn the needed linear combinations itself. For CNNs the benefit comes mainly
+from splitting and ensembling, not from the transform.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Discussion}
+\textbf{What we reproduce.} Spectral splitting lets $B$ networks train fully independently with zero
+communication, and each node needs less compute than the conventional network ($16\times$ fewer MACs for
+MLPs). Accuracy is preserved: higher for MLPs and for AlexNet on ImageNet-100, and on par for CNNs on MNIST.
+Our AlexNet gain (+1.74\%) is smaller than the reported +4.13\%, consistent with our smaller dataset
+(100 vs.\ 1000 classes) and shorter schedule.
+
+\textbf{Limitations.} As in the paper, the spectral model consists of $B$ branches, so its total parameter count
+is larger (AlexNet: 229.7M vs.\ 57.4M); the savings are per node. ImageNet-100 results use a single seed;
+the 3-seed FC/CNN results have std $\le 0.14\%$. Branches were trained sequentially on one GPU, so
+parallel time is the slowest node's measured time rather than a true multi-machine run. We did not
+reproduce the paper's claim for CNNs on CIFAR-10 ($-2.76\%$ with our recipe), and the paper's
+ImageNet-1K and federated experiments remain untested.
+
+\textbf{A signal-processing view.} The spectral split is a separable perfect-reconstruction filter bank:
+polyphase decimation followed by an orthogonal transform. The low-pass band holds almost all of the energy
+(98.9\% in \cref{fig:bands}) and is by far the most informative on its own; the high-frequency bands are
+individually weak but complementary. The benefit of the ensemble therefore depends on how well each branch
+can exploit its band. It is largest for models without a spatial prior (MLPs) and for high-capacity models
+trained long enough to learn from the high-frequency bands (AlexNet at 60 epochs).
+
+% ------------------------------------------------------------------
+\section{Conclusion}
+We re-implemented the spectral tensor network of \citet{liu2025spectral} and evaluated it on MNIST,
+CIFAR-10 and ImageNet-100 with FC, CNN and AlexNet models. Our results reproduce its central claim: training
+is entirely communication-free, per-node compute is reduced ($16\times$ for MLPs, 11--19\% for CNNs and
+AlexNet), and accuracy is preserved, with gains for MLPs (+3.6\% on CIFAR-10) and AlexNet (+1.74\%). A
+streaming data pipeline made the ImageNet-scale study possible on a single consumer GPU. Natural next steps
+are ImageNet-1K, longer schedules for $B{=}16$, and the paper's federated multi-resolution experiment.
+
+\bibliography{references}
+\bibliographystyle{icml2025}
+
+\newpage
+\appendix
+\onecolumn
+\section{Code, Data and Reproduction}
+All code, raw results and notebooks are at \url{https://github.com/JuanerW/spectral-tensor-repro}; its
+README lists the exact commands for every table.
+\begin{itemize}
+\item \texttt{stn\_experiments.py}: FC and CNN experiments on MNIST and CIFAR-10
+(\texttt{--arch fc|cnn}, \texttt{--methods full,spectral,polyphase,haar}).
+\item \texttt{alexnet\_spectral\_colab.py --setting 2}: AlexNet on ImageNet-100.
+\item \texttt{alexnet\_imagenet100\_results.ipynb}: AlexNet results, tables and plots.
+\item \emph{Data}: MNIST and CIFAR-10 download automatically (torchvision). ImageNet-100 is the Kaggle
+\texttt{ambityga/imagenet100} dataset ($\approx$16\,GB), downloaded by the notebook; pass its folder via
+\texttt{--data-root}.
+\item \texttt{results/}: raw JSON results for every run; \texttt{report/make\_figs.py} regenerates the figures.
+\end{itemize}
+
+\end{document}

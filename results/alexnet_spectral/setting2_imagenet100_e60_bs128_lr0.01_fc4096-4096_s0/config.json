@@ -1,0 +1,19 @@
+{
+  "setting": 2,
+  "methods": "full,spectral4",
+  "nodes": "",
+  "epochs": 60,
+  "bs": 128,
+  "lr": 0.01,
+  "wd": 0.0005,
+  "fc": 4096,
+  "branch_fc": 0,
+  "store": 256,
+  "seed": 0,
+  "data_root": "data/imagenet100",
+  "val_csv": "",
+  "work_dir": "",
+  "cache_dir": "K:/alexnet_cache",
+  "workers": 0,
+  "quick": false
+}

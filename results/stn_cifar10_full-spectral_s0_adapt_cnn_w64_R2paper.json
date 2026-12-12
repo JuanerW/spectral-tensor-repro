@@ -1,0 +1,70 @@
+{
+  "config": {
+    "dataset": "cifar10",
+    "methods": "full,spectral",
+    "epochs": 30,
+    "bs": 64,
+    "lr": 0.002,
+    "wd": 0.0005,
+    "width": 64,
+    "seed": 0,
+    "arch": "cnn",
+    "fc_full_width": 4096,
+    "fc_branch_width": 1024,
+    "noaug": true,
+    "upsample": false,
+    "paper_opt": true,
+    "tag": "_R2paper",
+    "adapt": true
+  },
+  "full": {
+    "nodes": [
+      {
+        "val_loss": 0.7813441157341003,
+        "test_acc": 0.8518999814987183,
+        "time": 224.55983185768127,
+        "macs": 152832512
+      }
+    ],
+    "ensemble": {
+      "single": 0.8518999814987183
+    },
+    "parallel_time": 224.55983185768127
+  },
+  "spectral": {
+    "nodes": [
+      {
+        "val_loss": 1.1346173286437988,
+        "test_acc": 0.7849999666213989,
+        "time": 230.4793038368225,
+        "macs": 123193856
+      },
+      {
+        "val_loss": 1.4389941692352295,
+        "test_acc": 0.7439000010490417,
+        "time": 215.3537781238556,
+        "macs": 123193856
+      },
+      {
+        "val_loss": 2.505901336669922,
+        "test_acc": 0.5907999873161316,
+        "time": 159.84642601013184,
+        "macs": 123193856
+      },
+      {
+        "val_loss": 1.4682835340499878,
+        "test_acc": 0.7391999959945679,
+        "time": 114.04771423339844,
+        "macs": 123193856
+      }
+    ],
+    "ensemble": {
+      "equal": 0.8242999911308289,
+      "inv_loss": 0.8312999606132507,
+      "geometric": 0.812999963760376,
+      "best": 0.7849999666213989,
+      "learned": 0.8276000022888184
+    },
+    "parallel_time": 230.4793038368225
+  }
+}

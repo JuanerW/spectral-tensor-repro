@@ -1,0 +1,30 @@
+{
+  "config": {
+    "dataset": "cifar10",
+    "methods": "full",
+    "epochs": 30,
+    "bs": 128,
+    "lr": 0.002,
+    "wd": 0.0005,
+    "width": 32,
+    "seed": 2,
+    "arch": "cnn",
+    "fc_full_width": 4096,
+    "fc_branch_width": 1024,
+    "adapt": false
+  },
+  "full": {
+    "nodes": [
+      {
+        "val_loss": 0.33576512336730957,
+        "test_acc": 0.8906999826431274,
+        "time": 66.43979263305664,
+        "macs": 38651136
+      }
+    ],
+    "ensemble": {
+      "single": 0.8906999826431274
+    },
+    "parallel_time": 66.43979263305664
+  }
+}

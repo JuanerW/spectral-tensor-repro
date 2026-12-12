@@ -1,0 +1,77 @@
+{
+  "config": {
+    "setting": 2,
+    "methods": "full,spectral4",
+    "nodes": "",
+    "epochs": 60,
+    "bs": 128,
+    "lr": 0.01,
+    "wd": 0.0005,
+    "fc": 4096,
+    "branch_fc": 0,
+    "store": 256,
+    "seed": 0,
+    "data_root": "data/imagenet100",
+    "val_csv": "",
+    "work_dir": "",
+    "cache_dir": "K:/alexnet_cache",
+    "workers": 0,
+    "quick": false
+  },
+  "full": {
+    "nodes": [
+      {
+        "val_loss": 1.23768949508667,
+        "test_acc": 0.6621999740600586,
+        "params": 57413540,
+        "macs": 710502080,
+        "time": 1779.7454884052277
+      }
+    ],
+    "ensemble": {
+      "single": 0.6621999740600586
+    },
+    "total_params": 57413540,
+    "parallel_time": 1779.7454884052277
+  },
+  "spectral4": {
+    "nodes": [
+      {
+        "val_loss": 1.2650783061981201,
+        "test_acc": 0.6579999923706055,
+        "params": 57413540,
+        "macs": 635749568,
+        "time": 1700.2006645202637
+      },
+      {
+        "val_loss": 1.38605797290802,
+        "test_acc": 0.6028000116348267,
+        "params": 57413540,
+        "macs": 635749568,
+        "time": 1751.966910123825
+      },
+      {
+        "val_loss": 2.1696105003356934,
+        "test_acc": 0.4291999936103821,
+        "params": 57413540,
+        "macs": 635749568,
+        "time": 1562.9245524406433
+      },
+      {
+        "val_loss": 1.3759348392486572,
+        "test_acc": 0.6075999736785889,
+        "params": 57413540,
+        "macs": 635749568,
+        "time": 1662.017081975937
+      }
+    ],
+    "ensemble": {
+      "equal": 0.6735999584197998,
+      "inv_loss": 0.6796000003814697,
+      "geometric": 0.6825999617576599,
+      "best": 0.6579999923706055
+    },
+    "total_params": 229654160,
+    "parallel_time": 1751.966910123825
+  }
+}

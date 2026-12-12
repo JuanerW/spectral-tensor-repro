@@ -1,0 +1,15 @@
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+__pycache__/
+data/
+*_ckpt.pt
+*_ckpt.pt.tmp
+*.aux
+*.log
+*.out
+*.blg
+*.bbl
+*.fls
+*.fdb_latexmk

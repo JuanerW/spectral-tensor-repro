@@ -1,0 +1,58 @@
+{
+  "config": {
+    "dataset": "cifar10",
+    "methods": "spectral",
+    "epochs": 30,
+    "bs": 128,
+    "lr": 0.002,
+    "wd": 0.0005,
+    "width": 64,
+    "seed": 0,
+    "arch": "cnn",
+    "fc_full_width": 4096,
+    "fc_branch_width": 1024,
+    "parity_aug": true,
+    "noaug": false,
+    "upsample": true,
+    "paper_opt": false,
+    "tag": "_P2parity_up",
+    "adapt": false
+  },
+  "spectral": {
+    "nodes": [
+      {
+        "val_loss": 0.4988354444503784,
+        "test_acc": 0.8664999604225159,
+        "time": 110.10683488845825,
+        "macs": 152832512
+      },
+      {
+        "val_loss": 0.6413466930389404,
+        "test_acc": 0.8190000057220459,
+        "time": 109.34242248535156,
+        "macs": 152832512
+      },
+      {
+        "val_loss": 0.9249671697616577,
+        "test_acc": 0.7175999879837036,
+        "time": 104.18807196617126,
+        "macs": 152832512
+      },
+      {
+        "val_loss": 0.6267759799957275,
+        "test_acc": 0.8190999627113342,
+        "time": 103.35868239402771,
+        "macs": 152832512
+      }
+    ],
+    "ensemble": {
+      "equal": 0.8806999921798706,
+      "inv_loss": 0.8855999708175659,
+      "geometric": 0.8848999738693237,
+      "best": 0.8664999604225159,
+      "learned": 0.8840000033378601,
+      "stacked": 0.8833000063896179
+    },
+    "parallel_time": 110.10683488845825
+  }
+}
