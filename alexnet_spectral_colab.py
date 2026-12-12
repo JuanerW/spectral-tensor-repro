@@ -294,14 +294,29 @@ class CachedData(StreamData):
         """Read images idx (sorted array, or a slice) from the cache file into a uint8 tensor."""
         if isinstance(idx, slice):
             idx = np.arange(idx.start, min(idx.stop, self.n[split]))
-        out = np.empty((len(idx), 3, args.store, args.store), np.uint8); flat = out.reshape(len(idx), -1)
+        for attempt in range(30):        # retry when the OS is briefly out of memory (other programs running)
+            try:
+                out = np.empty((len(idx), 3, args.store, args.store), np.uint8); break
+            except MemoryError:
+                if attempt == 29: raise
+                time.sleep(2)
+        flat = out.reshape(len(idx), -1)
         with open(self.files[split], 'rb', buffering=0) as fh:
             k = 0
             while k < len(idx):          # merge runs of consecutive indices into one read
                 j = k
                 while j + 1 < len(idx) and idx[j + 1] == idx[j] + 1: j += 1
-                fh.seek(self.offset[split] + int(idx[k]) * self.IMG)
-                fh.readinto(memoryview(flat[k:j + 1]).cast('B'))
+                # Read in pieces of <= 8 images: one huge unbuffered read can fail with EINVAL on Windows
+                # under memory pressure. On an error, reopen the file and retry.
+                for c in range(k, j + 1, 8):
+                    e = min(c + 8, j + 1)
+                    for attempt in range(20):
+                        try:
+                            fh.seek(self.offset[split] + int(idx[c]) * self.IMG)
+                            fh.readinto(memoryview(flat[c:e]).cast('B')); break
+                        except OSError:
+                            if attempt == 19: raise
+                            time.sleep(3); fh.close(); fh = open(self.files[split], 'rb', buffering=0)
                 k = j + 1
         return torch.from_numpy(out)
 
