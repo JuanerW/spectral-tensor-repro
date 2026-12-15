@@ -1,0 +1,35 @@
+{
+  "config": {
+    "dataset": "cifar10",
+    "methods": "full",
+    "epochs": 30,
+    "bs": 128,
+    "lr": 0.002,
+    "wd": 0.0005,
+    "width": 64,
+    "seed": 0,
+    "arch": "fc",
+    "fc_full_width": 1024,
+    "fc_branch_width": 1024,
+    "parity_aug": false,
+    "noaug": false,
+    "upsample": false,
+    "paper_opt": false,
+    "tag": "_fw1024",
+    "adapt": false
+  },
+  "full": {
+    "nodes": [
+      {
+        "val_loss": 1.175600528717041,
+        "test_acc": 0.5819000005722046,
+        "time": 62.29021716117859,
+        "macs": 9447424
+      }
+    ],
+    "ensemble": {
+      "single": 0.5819000005722046
+    },
+    "parallel_time": 62.29021716117859
+  }
+}

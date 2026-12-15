@@ -1,0 +1,58 @@
+{
+  "config": {
+    "dataset": "mnist",
+    "methods": "haar",
+    "epochs": 10,
+    "bs": 128,
+    "lr": 0.002,
+    "wd": 0.0005,
+    "width": 64,
+    "seed": 0,
+    "arch": "cnn",
+    "fc_full_width": 4096,
+    "fc_branch_width": 1024,
+    "parity_aug": false,
+    "noaug": false,
+    "upsample": false,
+    "paper_opt": false,
+    "tag": "",
+    "adapt": true
+  },
+  "haar": {
+    "nodes": [
+      {
+        "val_loss": 0.018712468445301056,
+        "test_acc": 0.9952999949455261,
+        "time": 38.666884899139404,
+        "macs": 94110464
+      },
+      {
+        "val_loss": 0.045249130576848984,
+        "test_acc": 0.9888999462127686,
+        "time": 34.486642360687256,
+        "macs": 94110464
+      },
+      {
+        "val_loss": 0.04761330410838127,
+        "test_acc": 0.9865999817848206,
+        "time": 34.4505615234375,
+        "macs": 94110464
+      },
+      {
+        "val_loss": 0.12415801733732224,
+        "test_acc": 0.9669999480247498,
+        "time": 34.77992367744446,
+        "macs": 94110464
+      }
+    ],
+    "ensemble": {
+      "equal": 0.9946999549865723,
+      "inv_loss": 0.9958999752998352,
+      "geometric": 0.9957000017166138,
+      "best": 0.9952999949455261,
+      "learned": 0.9957000017166138,
+      "stacked": 0.9935999512672424
+    },
+    "parallel_time": 38.666884899139404
+  }
+}

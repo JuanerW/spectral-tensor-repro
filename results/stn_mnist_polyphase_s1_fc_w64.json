@@ -1,0 +1,58 @@
+{
+  "config": {
+    "dataset": "mnist",
+    "methods": "polyphase",
+    "epochs": 15,
+    "bs": 128,
+    "lr": 0.002,
+    "wd": 0.0005,
+    "width": 64,
+    "seed": 1,
+    "arch": "fc",
+    "fc_full_width": 4096,
+    "fc_branch_width": 1024,
+    "parity_aug": false,
+    "noaug": false,
+    "upsample": false,
+    "paper_opt": false,
+    "tag": "",
+    "adapt": false
+  },
+  "polyphase": {
+    "nodes": [
+      {
+        "val_loss": 0.14947357773780823,
+        "test_acc": 0.9811999797821045,
+        "time": 35.34781193733215,
+        "macs": 6502400
+      },
+      {
+        "val_loss": 0.15545038878917694,
+        "test_acc": 0.9821999669075012,
+        "time": 35.19116187095642,
+        "macs": 6502400
+      },
+      {
+        "val_loss": 0.1361139863729477,
+        "test_acc": 0.9821999669075012,
+        "time": 34.72565770149231,
+        "macs": 6502400
+      },
+      {
+        "val_loss": 0.14221389591693878,
+        "test_acc": 0.9803999662399292,
+        "time": 34.6470832824707,
+        "macs": 6502400
+      }
+    ],
+    "ensemble": {
+      "equal": 0.9879999756813049,
+      "inv_loss": 0.9872999787330627,
+      "geometric": 0.9840999841690063,
+      "best": 0.9821999669075012,
+      "learned": 0.9868999719619751,
+      "stacked": 0.983299970626831
+    },
+    "parallel_time": 35.34781193733215
+  }
+}
