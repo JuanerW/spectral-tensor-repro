@@ -371,6 +371,11 @@ def dct_matrix(n):
 DCTS = {4: dct_matrix(4), 16: dct_matrix(16)}
 
 
+def n_branches(method):
+    """'full' -> 1, 'spectral4' / 'polyphase4' -> 4, 'spectral16' -> 16."""
+    return 1 if method == 'full' else int(method.removeprefix('spectral').removeprefix('polyphase'))
+
+
 def view(x, method, b):
     """Band b of the B-point DCT across the polyphase sub-images (only that band is computed).
 
@@ -381,11 +386,15 @@ def view(x, method, b):
          band 0 = (scaled) average of the 4 sub-images  -> the low-frequency content,
          bands 1..3 = differences between them           -> the high-frequency detail.
       3. Branch b (its own AlexNet) only ever sees band b. Branches never talk to each other.
+
+    Control 'polyphase4': step 1 only, so branch b gets the raw sub-image b (no DCT).
     """
     if method == 'full':
         return x                                         # baseline: one AlexNet on the whole image
-    B = int(method[len('spectral'):]); r = math.isqrt(B)  # B = 4 -> r = 2 (2x2 grid), B = 16 -> r = 4
+    B = n_branches(method); r = math.isqrt(B)  # B = 4 -> r = 2 (2x2 grid), B = 16 -> r = 4
     subs = torch.stack([x[..., a::r, c::r] for a in range(r) for c in range(r)], 1)   # (N, B, 3, 224/r, 224/r)
+    if method.startswith('polyphase'):
+        return subs[:, b]
     # Weighted sum of the B sub-images with the weights of DCT row b,
     # i.e. output b of an orthonormal DCT across the B sub-images at each pixel position.
     return torch.einsum('q,nqchw->nchw', DCTS[B][b], subs)                      # (N, 3, 224/r, 224/r)
@@ -450,7 +459,7 @@ def train_node(method, b):
     if os.path.exists(done):        # already finished in an earlier run: just reload it
         r = torch.load(done, weights_only=False); print(f'  {name}: done earlier, test_acc={r["test_acc"]*100:.2f}%'); return r
     torch.manual_seed(args.seed * 100 + b)    # different init per branch, reproducible
-    res = 224 if method == 'full' else 224 // math.isqrt(int(method[len('spectral'):]))
+    res = 224 if method == 'full' else 224 // math.isqrt(n_branches(method))
     m = alexnet(res, args.fc if method == 'full' else (args.branch_fc or args.fc))
     npar = sum(q.numel() for q in m.parameters())
     mc = count_macs(m, view(prep(torch.zeros(1, 3, args.store, args.store, dtype=torch.uint8, device=dev), False), method, b))
@@ -524,7 +533,7 @@ def ensemble(nodes):
 # All windows write to the same Drive folder; the summary only uses methods whose nodes are all finished.
 # =============================================================================
 methods = args.methods.split(',')
-nbands = lambda mth: 1 if mth == 'full' else int(mth[len('spectral'):])
+nbands = n_branches
 jobs = [(mth, b) for mth in methods for b in range(nbands(mth))]
 if args.nodes:
     keep = set()

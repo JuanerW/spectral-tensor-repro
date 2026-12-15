@@ -1,0 +1,11 @@
+# Versions used for the reported results (Python 3.13, CUDA 13.0 build of PyTorch).
+# For a GPU build, install torch and torchvision from https://pytorch.org first.
+torch==2.12.1
+torchvision==0.27.1
+numpy==2.5.0
+pillow==12.3.0
+# notebooks and figures
+matplotlib==3.11.0
+pandas==3.0.3
+ipykernel==7.4.0
+nbconvert==7.17.2

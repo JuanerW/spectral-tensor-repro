@@ -1,6 +1,6 @@
 {
   "setting": 2,
-  "methods": "full,spectral4",
+  "methods": "full,spectral4,polyphase4",
   "nodes": "",
   "epochs": 60,
   "bs": 128,
