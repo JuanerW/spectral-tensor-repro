@@ -32,8 +32,9 @@ All numbers are rebuilt from the saved results in [`report_tables.ipynb`](report
 | `alexnet_spectral_colab.ipynb` | Colab notebook: downloads data and runs it |
 | `report_tables.ipynb` | Rebuilds the result tables, ablations and significance tests from `results/` (no training) |
 | `alexnet_imagenet100_results.ipynb` | More AlexNet plots (its loss curves need the training logs, which are not in the repo) |
-| `report/check_fig1.py` | Recomputes the numeric example of the split figure |
-| `results/` | Raw results of every run |
+| `report/check_fig1.py` | Recomputes the numeric example of the split figure and the test-set band energies |
+| `results/` | Raw results of every run in the report |
+| `archive/` | Early scripts and exploratory runs, not used in the report |
 | `report/` | LaTeX source and figures |
 
 ## Weights
@@ -69,7 +70,8 @@ python stn_experiments.py --dataset cifar10 --arch fc --methods full --fc_full_w
 ```
 
 The saved files were produced in several smaller runs with the same settings, so their names list fewer methods.
-The longer CNN run uses `--methods full,spectral --adapt --epochs 60 --seed 0`.
+The longer CNN run uses `--methods full,spectral --adapt --epochs 60 --seed 0`. The two augmentation checks (CIFAR-10 CNN,
+`--methods full,spectral,polyphase --adapt --epochs 30 --seed 0`) add `--parity_aug` or `--noaug`.
 
 ```bash
 # AlexNet, seed 0. ImageNet-100 (~16 GB): kaggle datasets download -d ambityga/imagenet100
