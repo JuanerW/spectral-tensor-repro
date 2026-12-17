@@ -159,7 +159,7 @@ biased by overfitting.
 width 1024 on one band. \textbf{CNN}: 6 conv+BN+ReLU and 2 FC layers, width 64; the branch drops the first
 pooling so the half-resolution band gives the same feature-map sizes. \textbf{AlexNet}
 \cite{krizhevsky2012imagenet}: 5 conv + 3 FC (57.4M parameters) on $224{\times}224$ crops; the branch
-reduces the conv1 stride to keep the final $6{\times}6$ map.
+reduces the conv1 stride from 4 to 2, and adaptive pooling gives every network a final $6{\times}6$ map.
 
 \paragraph{Control baselines (ours).} \emph{Polyphase}: Step 1 only, $C{=}I$, so node $q$ receives the
 raw map $x_q$. \emph{Haar}: $C$ replaced by the separable $2{\times}2$ Haar matrix (rows $\tfrac12[1,1,1,1]$,
@@ -238,7 +238,7 @@ Par.\ time: training time of the slowest node. Comm.: data exchanged during trai
 \midrule
 MLP, CIFAR-10   & 113.3M $\to$ \textbf{7.1M} & 226s $\to$ \textbf{55s} & \textbf{0} \\
 MLP, MNIST      & 103.9M $\to$ \textbf{6.5M} & 160s $\to$ \textbf{36s} & \textbf{0} \\
-CNN, CIFAR-10  & 152.8M $\to$ \textbf{123.2M} & 46s $\to$ \textbf{49s} & \textbf{0} \\
+CNN, CIFAR-10  & 152.8M $\to$ \textbf{123.2M} & 46s $\to$ 49s & \textbf{0} \\
 AlexNet, IN-100 & 711M $\to$ \textbf{636M} & 1780s $\to$ \textbf{1752s} & \textbf{0} \\
 \bottomrule
 \end{tabular}
@@ -341,13 +341,12 @@ DCT branches reach 86.1 / 83.1 / 74.6 / 83.1\% for bands 0--3 and the polyphase 
 that each polyphase map is already a small copy of the whole scene, that batch normalization rescales
 each band so its absolute energy is irrelevant, and that four equally strong views average as well as one strong
 and three weaker ones. The result does not depend on the augmentation, which shifts pixels between maps: with
-parity-preserving crops, or with none, polyphase still leads the DCT by 0.3--0.6 points (seed 0). AlexNet
-agrees: its polyphase branches reach 65.5 / 64.4 / 64.9 / 64.8\%. Compaction should matter when bands are dropped, as in the paper's federated setting.
+parity-preserving crops, or with none, polyphase stays level with or slightly ahead of the DCT (+0.3 and +0.6 points, seed 0 only). Compaction should matter when bands are dropped, as in the paper's federated setting.
 
 \textbf{Limitations.} \emph{Deviations from the paper:} ImageNet-100 instead of ImageNet-1K; a 57.4M-parameter
 AlexNet; branches modified to keep the feature-map size; fusion weights from held-out loss; no federated
 experiment. \emph{Evidence:} ImageNet uses one training seed, and the test above covers test-set sampling, not
-seed-to-seed variation; $B{=}16$ was only run for 30 epochs. \emph{Cost:} branches ran one after another on one GPU, so parallel
+seed-to-seed variation; $B{=}16$ was only run for 30 epochs. On AlexNet the DCT's edge over polyphase depends on the fusion rule: 0.1 (equal), 0.7 (inverse loss) and 1.4 points (geometric, $p=0.002$); only the last is significant. Geometric weights favour one strong branch, which suits the DCT bands but not four near-equal polyphase branches (64.4--65.5\%); with one seed we cannot settle this. \emph{Cost:} branches ran one after another on one GPU, so parallel
 time is not a real multi-machine run. The ensemble has $B\times$ the parameters (AlexNet: 229.7M vs.\
 57.4M) and needs $B$ forward passes at inference, so savings are per node only.
 
@@ -355,9 +354,9 @@ time is not a real multi-machine run. The ensemble has $B\times$ the parameters 
 \section{Conclusion}
 We reproduced spectral tensor layers on MNIST, CIFAR-10 and ImageNet-100. Training without communication and with
 less compute per node holds. The accuracy claim holds for MLPs (+3.6\% on CIFAR-10) and for AlexNet with a
-long enough schedule (+1.74\%), but not for a CNN on CIFAR-10 ($-2.8\%$). Where we could test it, the benefit comes
+long enough schedule (+1.74\%), but not for a CNN on CIFAR-10 ($-2.8\%$). With inverse-loss weights, the benefit comes
 mainly from splitting the input and ensembling independent branches; the DCT adds 0.7\% for the CIFAR-10
-MLP, nothing for the CNN, and a non-significant 0.7\% for AlexNet. Next steps are more ImageNet seeds,
+MLP, nothing for the CNN, and 0.1--1.4 points for AlexNet, depending on the fusion rule. Next steps are more ImageNet seeds,
 ImageNet-1K and true multi-node timing.
 
 \bibliography{references}
@@ -368,14 +367,14 @@ ImageNet-1K and true multi-node timing.
 \onecolumn
 \section{Code, Data and Reproduction}
 Trained weights are at \url{https://huggingface.co/Hanyuuuu/spectral-tensor-repro}. All code, raw results and notebooks are at \url{https://github.com/JuanerW/spectral-tensor-repro}; its
-README lists the main commands. % TODO after tagging: add tag v1.0-submitted and the commit hash
+README lists the main commands. The submitted version is tag \texttt{v1.0-submitted}.
 \begin{itemize}
 \item \texttt{stn\_experiments.py}: MLP and CNN experiments on MNIST and CIFAR-10
 (\texttt{--arch fc|cnn}, \texttt{--methods full,spectral,polyphase,haar}, \texttt{--seed 0|1|2}; add \texttt{--adapt}
 for the CNN branches of \cref{tab:small}, and \texttt{--fc\_full\_width 1024} for the narrower full MLP). Repeated runs
 with the same seed can differ by about 0.3 points because GPU kernels are not deterministic.
 \item \texttt{alexnet\_spectral\_colab.py --setting 2}: AlexNet on ImageNet-100.
-\item \texttt{report\_tables.ipynb}: rebuilds every table, the ablations and the significance tests from
+\item \texttt{report\_tables.ipynb}: rebuilds \cref{tab:compute,tab:small,tab:alexnet}, the ablations and the significance tests from
 \texttt{results/} (no training). \texttt{report/check\_fig1.py} recomputes the numbers of \cref{fig:split}.
 \item \texttt{alexnet\_imagenet100\_results.ipynb}: further AlexNet plots.
 \item \emph{Data}: MNIST (\url{http://yann.lecun.com/exdb/mnist/}) and CIFAR-10
