@@ -1,7 +1,7 @@
 # Spectral Tensor Layers: a reproduction
 
 Reproduction of Liu et al., *Spectral Tensor Layers for Communication-Free Distributed Deep Learning*.
-**Report:** [`report/main.pdf`](report/main.pdf) (December 12 draft; the results below are newer)
+**Report:** [`report/main.pdf`](report/main.pdf)
 
 **Idea:** split every image into B DCT bands (2x2 polyphase + DCT), train one network per band with no
 communication between nodes, then average the band predictions at test time.

@@ -10,3 +10,4 @@ reads only `results/`.
 - `results/*_w32*`: CNN of width 32. `*_R2paper`: Adam with constant learning rate 0.01, batch 64,
   no augmentation. `*_R3up`: bands upsampled to full size. `*_P2parity_up`: the same, with
   augmentation that preserves the polyphase parity.
+- `report/`: figure script and figures of the first report draft, replaced by `report/make_figs_v2.py`.
