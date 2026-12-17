@@ -69,7 +69,9 @@ python stn_experiments.py --dataset cifar10 --arch cnn --methods full,spectral,p
 python stn_experiments.py --dataset cifar10 --arch fc --methods full --fc_full_width 1024 --epochs 30 --seed 0 --tag _fw1024
 ```
 
-The saved files were produced in several smaller runs with the same settings, so their names list fewer methods.
+`results/` is complete: every method and seed in the report is there, trained with the full settings above. We ran the methods
+in separate jobs, so one command above can correspond to several files (e.g. `..._full-spectral_s0_fc_w64.json` and
+`..._polyphase_s0_fc_w64.json`); `report_tables.ipynb` combines them.
 The longer CNN run uses `--methods full,spectral --adapt --epochs 60 --seed 0`. The two augmentation checks (CIFAR-10 CNN,
 `--methods full,spectral,polyphase --adapt --epochs 30 --seed 0`) add `--parity_aug` or `--noaug`.
 

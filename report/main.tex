@@ -4,6 +4,7 @@
 
 \documentclass{article}
 
+\usepackage[T1]{fontenc}   % real underscores in file names when copied from the PDF
 \usepackage{microtype}
 \usepackage{graphicx}
 \usepackage{subcaption}
@@ -370,10 +371,10 @@ Trained weights are at \url{https://huggingface.co/Hanyuuuu/spectral-tensor-repr
 README lists the main commands. The submitted version is tag \texttt{v1.0-submitted}.
 \begin{itemize}
 \item \texttt{stn\_experiments.py}: MLP and CNN experiments on MNIST and CIFAR-10
-(\texttt{--arch fc|cnn}, \texttt{--methods full,spectral,polyphase,haar}, \texttt{--seed 0|1|2}; add \texttt{--adapt}
-for the CNN branches of \cref{tab:small}, and \texttt{--fc\_full\_width 1024} for the narrower full MLP). Repeated runs
+(\texttt{-{}-arch fc|cnn}, \texttt{-{}-methods full,spectral,polyphase,haar}, \texttt{-{}-seed 0|1|2}; add \texttt{-{}-adapt}
+for the CNN branches of \cref{tab:small}, and \texttt{-{}-fc\_full\_width 1024} for the narrower full MLP). Repeated runs
 with the same seed can differ by about 0.3 points because GPU kernels are not deterministic.
-\item \texttt{alexnet\_spectral\_colab.py --setting 2}: AlexNet on ImageNet-100.
+\item \texttt{alexnet\_spectral\_colab.py -{}-setting 2}: AlexNet on ImageNet-100.
 \item \texttt{report\_tables.ipynb}: rebuilds \cref{tab:compute,tab:small,tab:alexnet}, the ablations and the significance tests from
 \texttt{results/} (no training). \texttt{report/check\_fig1.py} recomputes the numbers of \cref{fig:split}.
 \item \texttt{alexnet\_imagenet100\_results.ipynb}: further AlexNet plots.
@@ -381,11 +382,11 @@ with the same seed can differ by about 0.3 points because GPU kernels are not de
 (\url{https://www.cs.toronto.edu/~kriz/cifar.html}) download automatically through torchvision. ImageNet-100 is the
 Kaggle dataset \texttt{ambityga/imagenet100} (\url{https://www.kaggle.com/datasets/ambityga/imagenet100},
 $\approx$16\,GB), a 100-class subset of ImageNet~\cite{deng2009imagenet}; it is downloaded by the notebook or with
-\texttt{kaggle datasets download -d ambityga/imagenet100}, and its folder is passed via \texttt{--data-root}.
+\texttt{kaggle datasets download -d ambityga/imagenet100}, and its folder is passed via \texttt{-{}-data-root}.
 \item \emph{Software}: PyTorch 2.12.1 and torchvision 0.27.1 (\url{https://pytorch.org});
 \texttt{requirements.txt} pins all versions. The paper being reproduced is \citet{liu2025spectral}; all code in the
 repository is our own implementation.
-\item \texttt{results/}: raw JSON results for every run; \texttt{report/make\_figs\_v2.py} regenerates \cref{fig:alexnet}.
+\item \texttt{results/}: raw JSON results for every run in the report (some tables combine several files; the notebook lists them); \texttt{report/make\_figs\_v2.py} regenerates \cref{fig:alexnet}.
 \end{itemize}
 
 \end{document}
